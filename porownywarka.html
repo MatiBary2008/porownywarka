@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Porównywarka plików</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --border-color: #cbd5e1;
+            --border-focus: #3b82f6;
+            --danger: #ef4444;
+            --danger-bg: #fef2f2;
+            --success: #10b981;
+            --radius: 12px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .container {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 680px;
+            border-radius: var(--radius);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+            padding: 32px;
+        }
+
+        header {
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        header h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 6px;
+        }
+
+        header p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .upload-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 560px) {
+            .upload-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .file-box {
+            border: 2px dashed var(--border-color);
+            border-radius: var(--radius);
+            padding: 20px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .file-box:hover {
+            border-color: var(--border-focus);
+            background: #eff6ff;
+        }
+
+        .file-box.has-file {
+            border-style: solid;
+            border-color: var(--success);
+            background: #ecfdf5;
+        }
+
+        .file-box input[type="file"] {
+            display: none;
+        }
+
+        .file-icon {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+        }
+
+        .file-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-main);
+            margin-bottom: 4px;
+        }
+
+        .file-status {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            word-break: break-all;
+        }
+
+        .file-box.has-file .file-status {
+            color: #047857;
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            width: 100%;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 20px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.99);
+        }
+
+        .results-section {
+            margin-top: 28px;
+            display: none;
+        }
+
+        .results-section.visible {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .stat-card.alert {
+            background: var(--danger-bg);
+            border-color: #fecaca;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .stat-card.alert .stat-value {
+            color: var(--danger);
+        }
+
+        .output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .output-header span {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .btn-copy {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-copy:hover {
+            background: #f1f5f9;
+        }
+
+        pre#wynik {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 16px;
+            border-radius: 8px;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        pre#wynik.empty {
+            color: #4ade80;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h2>Porównywarka plików</h2>
+        <p>Sprawdź, których zdjęć brakuje na liście workflow w pliku Excel</p>
+    </header>
+
+    <div class="upload-grid">
+        <label class="file-box" id="excelBox">
+            <input type="file" id="excel" accept=".xlsx" onchange="aktualizujStatus('excel', 'excelBox', 'excelStatus')">
+            <div class="file-icon">📊</div>
+            <div class="file-title">Plik XLSX Workflow</div>
+            <div class="file-status" id="excelStatus">Kliknij, aby wybrać plik</div>
+        </label>
+
+        <label class="file-box" id="folderBox">
+            <input type="file" id="folder" webkitdirectory multiple onchange="aktualizujStatus('folder', 'folderBox', 'folderStatus')">
+            <div class="file-icon">📁</div>
+            <div class="file-title">Folder ze zdjęciami</div>
+            <div class="file-status" id="folderStatus">Kliknij, aby wybrać folder</div>
+        </label>
+    </div>
+
+    <button class="btn-primary" onclick="sprawdz()">Sprawdź pliki</button>
+
+    <div class="results-section" id="resultsSection">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">W Excelu</div>
+                <div class="stat-value" id="statExcel">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">W folderze</div>
+                <div class="stat-value" id="statFolder">0</div>
+            </div>
+            <div class="stat-card" id="statAlertCard">
+                <div class="stat-label">Spoza listy</div>
+                <div class="stat-value" id="statBrak">0</div>
+            </div>
+        </div>
+
+        <div class="output-header">
+            <span>Lista plików spoza Excela:</span>
+            <button class="btn-copy" onclick="kopiujWynik()" id="copyBtn">Kopiuj listę</button>
+        </div>
+        <pre id="wynik"></pre>
+    </div>
+</div>
+
+<script>
+    function aktualizujStatus(inputId, boxId, statusId) {
+        const input = document.getElementById(inputId);
+        const box = document.getElementById(boxId);
+        const status = document.getElementById(statusId);
+
+        if (input.files && input.files.length > 0) {
+            box.classList.add('has-file');
+            if (inputId === 'excel') {
+                status.textContent = input.files[0].name;
+            } else {
+                status.textContent = `Wybrano plików: ${input.files.length}`;
+            }
+        } else {
+            box.classList.remove('has-file');
+            status.textContent = inputId === 'excel' ? 'Kliknij, aby wybrać plik' : 'Kliknij, aby wybrać folder';
+        }
+    }
+
+    async function sprawdz() {
+        const excelInput = document.getElementById("excel");
+        const folderInput = document.getElementById("folder");
+
+        if (!excelInput.files[0] || !folderInput.files.length) {
+            return alert("Wybierz plik Excel i folder ze zdjęciami!");
+        }
+
+        const arkusz = XLSX.read(await excelInput.files[0].arrayBuffer());
+        const wiersze = XLSX.utils.sheet_to_json(arkusz.Sheets[arkusz.SheetNames[0]], { header: 1 });
+        const kody = new Set(wiersze.map(w => String(w[0] ?? "").trim().toLowerCase()).filter(k => k && k !== "id"));
+
+        const pliki = [...folderInput.files].filter(p => !p.name.includes("_"));
+
+        const brak = pliki
+            .map(p => p.name.replace(/\.[^.]+$/, "").trim())
+            .filter(n => n && !kody.has(n.toLowerCase()));
+
+        // Aktualizacja statystyk i widoku
+        document.getElementById("statExcel").textContent = kody.size;
+        document.getElementById("statFolder").textContent = pliki.length;
+        document.getElementById("statBrak").textContent = brak.length;
+
+        const alertCard = document.getElementById("statAlertCard");
+        const wynikEl = document.getElementById("wynik");
+        const copyBtn = document.getElementById("copyBtn");
+
+        if (brak.length > 0) {
+            alertCard.classList.add("alert");
+            wynikEl.classList.remove("empty");
+            wynikEl.textContent = brak.join("\n");
+            copyBtn.style.display = "inline-block";
+        } else {
+            alertCard.classList.remove("alert");
+            wynikEl.classList.add("empty");
+            wynikEl.textContent = "Świetnie! Wszystkie pliki z folderu znajdują się na liście w Excelu.";
+            copyBtn.style.display = "none";
+        }
+
+        document.getElementById("resultsSection").classList.add("visible");
+    }
+
+    function kopiujWynik() {
+        const tekst = document.getElementById("wynik").textContent;
+        const btn = document.getElementById("copyBtn");
+        
+        navigator.clipboard.writeText(tekst).then(() => {
+            btn.textContent = "Skopiowano!";
+            setTimeout(() => { btn.textContent = "Kopiuj listę"; }, 2000);
+        });
+    }
+</script>
+
+</body>
+</html>
